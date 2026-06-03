@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
     <title>C结构体描述符生成器 - struct_print.h</title>
     <style>
         * {
@@ -764,6 +765,18 @@ typedef struct {
                 return;
             }
             
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(output.value).then(function() {
+                    showStatus('代码已复制到剪贴板', 'success');
+                }).catch(function() {
+                    fallbackCopy(output);
+                });
+            } else {
+                fallbackCopy(output);
+            }
+        }
+
+        function fallbackCopy(output) {
             output.select();
             document.execCommand('copy');
             showStatus('代码已复制到剪贴板', 'success');
