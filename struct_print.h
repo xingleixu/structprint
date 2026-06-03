@@ -65,6 +65,9 @@ extern "C" {
 /* 嵌套层级的缩进空格数 */
 #define STRUCT_PRINT_INDENT_SPACES      2
 
+/* 最大递归深度（防止循环描述符导致栈溢出） */
+#define STRUCT_PRINT_MAX_DEPTH          16
+
 #endif /* STRUCT_PRINT_ENABLE */
 
 
@@ -407,17 +410,12 @@ static inline int is_printable_string(const u8* data, size_t length) {
         }
     }
     
-    /* 如果没有空字符，检查所有字符是否可打印 */
+    /* 必须包含空终止符才能安全地作为字符串处理 */
     if (!null_found) {
-        for (i = 0; i < length; i++) {
-            if (data[i] < 0x20 || data[i] > 0x7E) {
-                return 0; /* 包含不可打印字符 */
-            }
-        }
-        return 1;
+        return 0;
     }
     
-    /* 如果有空字符，检查空字符之前的字符是否可打印 */
+    /* 检查空字符之前的字符是否可打印 */
     for (i = 0; i < length && data[i] != '\0'; i++) {
         if (data[i] < 0x20 || data[i] > 0x7E) {
             return 0;
@@ -493,6 +491,12 @@ static void struct_print_internal(const char* var_name, const void* struct_data,
         return;
     }
     
+    if (indent_level > STRUCT_PRINT_MAX_DEPTH) {
+        print_indent(indent_level);
+        STRUCT_PRINT_PRINTF("<max nesting depth reached>\n");
+        return;
+    }
+    
     /* 打印结构体头部信息 */
     print_indent(indent_level);
     STRUCT_PRINT_PRINTF("========================================\n");
@@ -506,7 +510,7 @@ static void struct_print_internal(const char* var_name, const void* struct_data,
     
 #if STRUCT_PRINT_SHOW_ADDRESS
     print_indent(indent_level);
-    STRUCT_PRINT_PRINTF("Address: 0x%08X\n", (unsigned int)(uintptr_t)struct_data);
+    STRUCT_PRINT_PRINTF("Address: 0x%08lX\n", (unsigned long)(uintptr_t)struct_data);
 #endif
     
     print_indent(indent_level);
@@ -557,7 +561,21 @@ static void print_field_value(const FieldDescriptor* field, const void* struct_b
         /* 字符串类型 */
         if (field->type == FIELD_TYPE_STRING || 
             (field->type == FIELD_TYPE_U8 && is_printable_string((const u8*)field_addr, field->array_count))) {
-            STRUCT_PRINT_PRINTF("\"%s\"\n", (const char*)field_addr);
+            /* 确保不会读取超过数组边界 */
+            const u8* str_data = (const u8*)field_addr;
+            int is_terminated = 0;
+            size_t si;
+            for (si = 0; si < field->array_count; si++) {
+                if (str_data[si] == '\0') {
+                    is_terminated = 1;
+                    break;
+                }
+            }
+            if (is_terminated) {
+                STRUCT_PRINT_PRINTF("\"%s\"\n", (const char*)field_addr);
+            } else {
+                STRUCT_PRINT_PRINTF("\"%.*s\" (not null-terminated)\n", (int)field->array_count, (const char*)field_addr);
+            }
             print_hex_memory((const u8*)field_addr, field->array_count, STRUCT_PRINT_HEX_BYTES, indent_level);
         }
         /* 数值数组 */
