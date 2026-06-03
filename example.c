@@ -109,62 +109,10 @@ void my_printf(const char* format, ...) {
 
 
 /* ============================================================================
- *                   定义测试用的结构体（保持原样定义）
+ *                   引用共享结构体定义
  * ============================================================================ */
 
-/* 常量定义 */
-#define stCircuitCmdDataLenMax      32
-#define stCircuitCmdDataMsgLenMax   512
-
-/**
- * @brief 服务器命令结构体（示例）
- * @note 这是您提供的原始结构体定义，完全不需要修改
- */
-typedef struct
-{
-    u8 type[stCircuitCmdDataLenMax+1];          /* 消息类型 */
-    u8 ProtocolType;                            /* 协议类型  1：数码管协议 2：液晶屏协议 */
-    u8 Imei[stCircuitCmdDataLenMax+1];          /* 设备唯一ID */
-    u8 MsgType[stCircuitCmdDataLenMax+1];       /* 报文控制命令 */
-    int MsgData;                                /* 报文实体：可为空 */
-    u8 MsgDataString[512];                      /* 报文实体：字符串数据 */
-    u32 MeterAdr;                               /* 控制485设备的地址 */
-} stCircuitMqttCmdData;
-
-
-/**
- * @brief 设备信息结构体（示例）
- */
-typedef struct
-{
-    u8 device_id;
-    u16 firmware_version;
-    u32 serial_number;
-    float temperature;
-    double voltage;
-} DeviceInfo;
-
-
-/**
- * @brief 嵌套结构体示例 - 传感器数据
- */
-typedef struct
-{
-    u16 sensor_id;
-    s16 value;
-    u8 status;
-} SensorData;
-
-/**
- * @brief 嵌套结构体示例 - 系统状态（包含嵌套结构体）
- */
-typedef struct
-{
-    u32 timestamp;
-    DeviceInfo device;      /* 嵌套结构体 */
-    SensorData sensor;      /* 嵌套结构体 */
-    u8 error_code;
-} SystemStatus;
+#include "test_structs.h"
 
 
 /* ============================================================================
@@ -250,6 +198,24 @@ END_STRUCT_DESC(SystemStatus, SystemStatus_desc)
 
 
 /* ============================================================================
+ *                   测试辅助函数
+ * ============================================================================ */
+
+/**
+ * @brief 打印测试用例标题
+ * @param test_num 测试编号
+ * @param title 测试标题
+ */
+static void print_test_header(int test_num, const char* title)
+{
+    printf("\n\n");
+    printf("========================================\n");
+    printf("测试%d：%s\n", test_num, title);
+    printf("========================================\n\n");
+}
+
+
+/* ============================================================================
  *                   步骤4：使用 STRUCT_PRINT 打印结构体
  * ============================================================================ */
 
@@ -259,10 +225,7 @@ END_STRUCT_DESC(SystemStatus, SystemStatus_desc)
  */
 void test_basic_struct(void)
 {
-    printf("\n\n");
-    printf("========================================\n");
-    printf("测试1：基本结构体打印\n");
-    printf("========================================\n\n");
+    print_test_header(1, "基本结构体打印");
     
     /* 创建并初始化结构体 */
     stCircuitMqttCmdData cmd;
@@ -291,10 +254,7 @@ void test_basic_struct(void)
  */
 void test_float_struct(void)
 {
-    printf("\n\n");
-    printf("========================================\n");
-    printf("测试2：包含浮点数的结构体\n");
-    printf("========================================\n\n");
+    print_test_header(2, "包含浮点数的结构体");
     
     /* 创建并初始化结构体 */
     DeviceInfo device;
@@ -318,10 +278,7 @@ void test_float_struct(void)
  */
 void test_nested_struct(void)
 {
-    printf("\n\n");
-    printf("========================================\n");
-    printf("测试3：嵌套结构体打印\n");
-    printf("========================================\n\n");
+    print_test_header(3, "嵌套结构体打印");
     
     /* 创建并初始化嵌套结构体 */
     SystemStatus status;
@@ -356,10 +313,7 @@ void test_nested_struct(void)
  */
 void test_various_types(void)
 {
-    printf("\n\n");
-    printf("========================================\n");
-    printf("测试4：边界值和特殊情况\n");
-    printf("========================================\n\n");
+    print_test_header(4, "边界值和特殊情况");
     
     /* 测试边界值 */
     stCircuitMqttCmdData cmd;
@@ -385,10 +339,7 @@ void test_various_types(void)
 void test_c11_auto_mode(void)
 {
 #if STRUCT_PRINT_HAS_GENERIC
-    printf("\n\n");
-    printf("========================================\n");
-    printf("测试5：C11 单参数自动推导模式\n");
-    printf("========================================\n");
+    print_test_header(5, "C11 单参数自动推导模式");
     printf("ℹ️  编译器支持 C11 _Generic，可使用单参数模式\n\n");
     
     /* 示例1：打印 DeviceInfo */
@@ -425,10 +376,7 @@ void test_c11_auto_mode(void)
     printf("  ✓ 重构时更安全（改变量类型会自动匹配新描述符）\n");
     
 #else
-    printf("\n\n");
-    printf("========================================\n");
-    printf("测试5：C11 单参数模式\n");
-    printf("========================================\n");
+    print_test_header(5, "C11 单参数模式");
     printf("⚠️  当前编译器不支持 C11 _Generic\n");
     printf("提示：使用 gcc -std=c11 或 clang -std=c11 编译\n");
     printf("      或继续使用 C99 两参数模式: STRUCT_PRINT(var, Type)\n");
