@@ -397,7 +397,7 @@ static inline int is_printable_string(const u8* data, size_t length) {
     size_t i;
     int null_found = 0;
     
-    if (length == 0) return 0;
+    if (data == NULL || length == 0) return 0;
     
     /* 检查是否包含空字符 */
     for (i = 0; i < length; i++) {
@@ -448,7 +448,11 @@ static inline void print_indent(int indent_level) {
 static inline void print_hex_memory(const u8* data, size_t length, size_t max_bytes, int indent_level) {
 #if STRUCT_PRINT_SHOW_HEX_MEMORY
     size_t i;
-    size_t bytes_to_show = (length < max_bytes) ? length : max_bytes;
+    size_t bytes_to_show;
+    
+    if (data == NULL || length == 0) return;
+    
+    bytes_to_show = (length < max_bytes) ? length : max_bytes;
     
     print_indent(indent_level);
     STRUCT_PRINT_PRINTF("        └─ Memory: ");
@@ -488,8 +492,12 @@ static void struct_print_internal(const char* var_name, const void* struct_data,
                                    const StructDescriptor* desc, int indent_level) {
     size_t i;
     
-    if (struct_data == NULL || desc == NULL) {
-        STRUCT_PRINT_PRINTF("Error: NULL pointer!\n");
+    if (desc == NULL) {
+        STRUCT_PRINT_PRINTF("Error: NULL descriptor (type not registered?)\n");
+        return;
+    }
+    if (struct_data == NULL) {
+        STRUCT_PRINT_PRINTF("Error: NULL struct data pointer\n");
         return;
     }
     
@@ -549,15 +557,26 @@ static void struct_print_internal(const char* var_name, const void* struct_data,
  * @param indent_level 缩进层级
  */
 static void print_field_value(const FieldDescriptor* field, const void* struct_base, int indent_level) {
-    const void* field_addr = (const u8*)struct_base + field->offset;
+    const void* field_addr;
     size_t i;
+    
+    if (field == NULL) {
+        STRUCT_PRINT_PRINTF("<error: NULL field descriptor>\n");
+        return;
+    }
+    if (struct_base == NULL) {
+        STRUCT_PRINT_PRINTF("<error: NULL struct data>\n");
+        return;
+    }
+    
+    field_addr = (const u8*)struct_base + field->offset;
     
     /* 处理数组类型 */
     if (field->array_count > 0 && field->type != FIELD_TYPE_STRUCT) {
         /* 字符串类型 */
         if (field->type == FIELD_TYPE_STRING || 
             (field->type == FIELD_TYPE_U8 && is_printable_string((const u8*)field_addr, field->array_count))) {
-            STRUCT_PRINT_PRINTF("\"%s\"\n", (const char*)field_addr);
+            STRUCT_PRINT_PRINTF("\"%.*s\"\n", (int)field->array_count, (const char*)field_addr);
             print_hex_memory((const u8*)field_addr, field->array_count, STRUCT_PRINT_HEX_BYTES, indent_level);
         }
         /* 数值数组 */
@@ -587,8 +606,14 @@ static void print_field_value(const FieldDescriptor* field, const void* struct_b
                     case FIELD_TYPE_S32:
                         STRUCT_PRINT_PRINTF("%d", (int)*(const s32*)elem_addr);
                         break;
+                    case FIELD_TYPE_FLOAT:
+                        STRUCT_PRINT_PRINTF("%.6f", *(const float*)elem_addr);
+                        break;
+                    case FIELD_TYPE_DOUBLE:
+                        STRUCT_PRINT_PRINTF("%.6f", *(const double*)elem_addr);
+                        break;
                     default:
-                        STRUCT_PRINT_PRINTF("?");
+                        STRUCT_PRINT_PRINTF("<unsupported array element type>");
                         break;
                 }
                 
@@ -682,6 +707,16 @@ static void print_field_value(const FieldDescriptor* field, const void* struct_b
  * @note 用户请使用 STRUCT_PRINT 宏，不要直接调用此函数
  */
 static inline void struct_print(const char* var_name, const void* struct_data, const StructDescriptor* desc) {
+    if (desc == NULL) {
+        STRUCT_PRINT_PRINTF("Error: no descriptor for '%s' (type not registered in GET_STRUCT_DESC?)\n",
+                           (var_name != NULL) ? var_name : "<unknown>");
+        return;
+    }
+    if (struct_data == NULL) {
+        STRUCT_PRINT_PRINTF("Error: NULL data pointer for '%s'\n",
+                           (var_name != NULL) ? var_name : "<unknown>");
+        return;
+    }
     struct_print_internal(var_name, struct_data, desc, 0);
 }
 
