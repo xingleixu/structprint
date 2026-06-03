@@ -179,113 +179,31 @@ typedef struct StructDescriptor_t {
     static const FieldDescriptor desc_name##_fields[] = {
 
 /**
- * @brief 定义u8类型字段
+ * @brief 通用简单字段描述符初始化（内部使用）
+ * @param struct_type 结构体类型
+ * @param field_name 字段名
+ * @param field_type_enum 字段类型枚举值
+ * @param c_type 对应的C语言类型
  */
-#define FIELD_U8(struct_type, field_name) \
+#define _FIELD_SIMPLE(struct_type, field_name, field_type_enum, c_type) \
     { \
         #field_name, \
-        FIELD_TYPE_U8, \
+        field_type_enum, \
         offsetof(struct_type, field_name), \
-        sizeof(u8), \
+        sizeof(c_type), \
         0, \
         NULL \
     }
 
-/**
- * @brief 定义u16类型字段
- */
-#define FIELD_U16(struct_type, field_name) \
-    { \
-        #field_name, \
-        FIELD_TYPE_U16, \
-        offsetof(struct_type, field_name), \
-        sizeof(u16), \
-        0, \
-        NULL \
-    }
-
-/**
- * @brief 定义u32类型字段
- */
-#define FIELD_U32(struct_type, field_name) \
-    { \
-        #field_name, \
-        FIELD_TYPE_U32, \
-        offsetof(struct_type, field_name), \
-        sizeof(u32), \
-        0, \
-        NULL \
-    }
-
-/**
- * @brief 定义s8类型字段
- */
-#define FIELD_S8(struct_type, field_name) \
-    { \
-        #field_name, \
-        FIELD_TYPE_S8, \
-        offsetof(struct_type, field_name), \
-        sizeof(s8), \
-        0, \
-        NULL \
-    }
-
-/**
- * @brief 定义s16类型字段
- */
-#define FIELD_S16(struct_type, field_name) \
-    { \
-        #field_name, \
-        FIELD_TYPE_S16, \
-        offsetof(struct_type, field_name), \
-        sizeof(s16), \
-        0, \
-        NULL \
-    }
-
-/**
- * @brief 定义s32/int类型字段
- */
-#define FIELD_S32(struct_type, field_name) \
-    { \
-        #field_name, \
-        FIELD_TYPE_S32, \
-        offsetof(struct_type, field_name), \
-        sizeof(s32), \
-        0, \
-        NULL \
-    }
-
-/**
- * @brief 定义int类型字段（别名）
- */
-#define FIELD_INT(struct_type, field_name) FIELD_S32(struct_type, field_name)
-
-/**
- * @brief 定义float类型字段
- */
-#define FIELD_FLOAT(struct_type, field_name) \
-    { \
-        #field_name, \
-        FIELD_TYPE_FLOAT, \
-        offsetof(struct_type, field_name), \
-        sizeof(float), \
-        0, \
-        NULL \
-    }
-
-/**
- * @brief 定义double类型字段
- */
-#define FIELD_DOUBLE(struct_type, field_name) \
-    { \
-        #field_name, \
-        FIELD_TYPE_DOUBLE, \
-        offsetof(struct_type, field_name), \
-        sizeof(double), \
-        0, \
-        NULL \
-    }
+#define FIELD_U8(struct_type, field_name)     _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_U8, u8)
+#define FIELD_U16(struct_type, field_name)    _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_U16, u16)
+#define FIELD_U32(struct_type, field_name)    _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_U32, u32)
+#define FIELD_S8(struct_type, field_name)     _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_S8, s8)
+#define FIELD_S16(struct_type, field_name)    _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_S16, s16)
+#define FIELD_S32(struct_type, field_name)    _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_S32, s32)
+#define FIELD_INT(struct_type, field_name)    FIELD_S32(struct_type, field_name)
+#define FIELD_FLOAT(struct_type, field_name)  _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_FLOAT, float)
+#define FIELD_DOUBLE(struct_type, field_name) _FIELD_SIMPLE(struct_type, field_name, FIELD_TYPE_DOUBLE, double)
 
 /**
  * @brief 定义字符串类型字段（字符数组，自动识别为字符串）
@@ -470,6 +388,78 @@ static inline void print_hex_memory(const u8* data, size_t length, size_t max_by
 }
 
 /**
+ * @brief 获取字段类型对应的字节大小
+ * @param type 字段类型枚举
+ * @return 字节大小
+ */
+static inline size_t get_type_byte_size(FieldType type) {
+    switch (type) {
+        case FIELD_TYPE_U8:  case FIELD_TYPE_S8:  return 1;
+        case FIELD_TYPE_U16: case FIELD_TYPE_S16: return 2;
+        case FIELD_TYPE_U32: case FIELD_TYPE_S32: return 4;
+        case FIELD_TYPE_FLOAT:  return sizeof(float);
+        case FIELD_TYPE_DOUBLE: return sizeof(double);
+        default: return 0;
+    }
+}
+
+/**
+ * @brief 打印数组元素的标量值（不含换行和十六进制）
+ * @param type 字段类型
+ * @param addr 数据地址
+ */
+static inline void print_scalar_value(FieldType type, const void* addr) {
+    switch (type) {
+        case FIELD_TYPE_U8:  STRUCT_PRINT_PRINTF("%u", *(const u8*)addr);  break;
+        case FIELD_TYPE_U16: STRUCT_PRINT_PRINTF("%u", *(const u16*)addr); break;
+        case FIELD_TYPE_U32: STRUCT_PRINT_PRINTF("%u", (unsigned int)*(const u32*)addr); break;
+        case FIELD_TYPE_S8:  STRUCT_PRINT_PRINTF("%d", *(const s8*)addr);  break;
+        case FIELD_TYPE_S16: STRUCT_PRINT_PRINTF("%d", *(const s16*)addr); break;
+        case FIELD_TYPE_S32: STRUCT_PRINT_PRINTF("%d", (int)*(const s32*)addr); break;
+        default: STRUCT_PRINT_PRINTF("?"); break;
+    }
+}
+
+/**
+ * @brief 打印单个标量字段值（含十进制、十六进制、内存信息）
+ * @param type 字段类型
+ * @param addr 数据地址
+ * @param indent_level 缩进层级
+ */
+static inline void print_single_value(FieldType type, const void* addr, int indent_level) {
+    switch (type) {
+        case FIELD_TYPE_U8:
+            STRUCT_PRINT_PRINTF("%u (0x%02X)\n", *(const u8*)addr, *(const u8*)addr);
+            break;
+        case FIELD_TYPE_U16:
+            STRUCT_PRINT_PRINTF("%u (0x%04X)\n", *(const u16*)addr, *(const u16*)addr);
+            break;
+        case FIELD_TYPE_U32:
+            STRUCT_PRINT_PRINTF("%u (0x%08X)\n", (unsigned int)*(const u32*)addr, (unsigned int)*(const u32*)addr);
+            break;
+        case FIELD_TYPE_S8:
+            STRUCT_PRINT_PRINTF("%d (0x%02X)\n", *(const s8*)addr, *(const u8*)addr);
+            break;
+        case FIELD_TYPE_S16:
+            STRUCT_PRINT_PRINTF("%d (0x%04X)\n", *(const s16*)addr, *(const u16*)addr);
+            break;
+        case FIELD_TYPE_S32:
+            STRUCT_PRINT_PRINTF("%d (0x%08X)\n", (int)*(const s32*)addr, (unsigned int)*(const u32*)addr);
+            break;
+        case FIELD_TYPE_FLOAT:
+            STRUCT_PRINT_PRINTF("%.6f\n", *(const float*)addr);
+            break;
+        case FIELD_TYPE_DOUBLE:
+            STRUCT_PRINT_PRINTF("%.6f\n", *(const double*)addr);
+            break;
+        default:
+            STRUCT_PRINT_PRINTF("<unknown type>\n");
+            return;
+    }
+    print_hex_memory((const u8*)addr, get_type_byte_size(type), STRUCT_PRINT_HEX_BYTES, indent_level);
+}
+
+/**
  * @brief 打印单个字段的值
  * @param field 字段描述符
  * @param struct_base 结构体基地址
@@ -567,31 +557,7 @@ static void print_field_value(const FieldDescriptor* field, const void* struct_b
             
             for (i = 0; i < max_show; i++) {
                 const u8* elem_addr = (const u8*)field_addr + i * field->size;
-                
-                switch (field->type) {
-                    case FIELD_TYPE_U8:
-                        STRUCT_PRINT_PRINTF("%u", *(const u8*)elem_addr);
-                        break;
-                    case FIELD_TYPE_U16:
-                        STRUCT_PRINT_PRINTF("%u", *(const u16*)elem_addr);
-                        break;
-                    case FIELD_TYPE_U32:
-                        STRUCT_PRINT_PRINTF("%u", (unsigned int)*(const u32*)elem_addr);
-                        break;
-                    case FIELD_TYPE_S8:
-                        STRUCT_PRINT_PRINTF("%d", *(const s8*)elem_addr);
-                        break;
-                    case FIELD_TYPE_S16:
-                        STRUCT_PRINT_PRINTF("%d", *(const s16*)elem_addr);
-                        break;
-                    case FIELD_TYPE_S32:
-                        STRUCT_PRINT_PRINTF("%d", (int)*(const s32*)elem_addr);
-                        break;
-                    default:
-                        STRUCT_PRINT_PRINTF("?");
-                        break;
-                }
-                
+                print_scalar_value(field->type, elem_addr);
                 if (i < max_show - 1) {
                     STRUCT_PRINT_PRINTF(", ");
                 }
@@ -607,65 +573,19 @@ static void print_field_value(const FieldDescriptor* field, const void* struct_b
         return;
     }
     
-    /* 处理单一值类型 */
-    switch (field->type) {
-        case FIELD_TYPE_U8:
-            STRUCT_PRINT_PRINTF("%u (0x%02X)\n", *(const u8*)field_addr, *(const u8*)field_addr);
-            print_hex_memory((const u8*)field_addr, 1, STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
-            
-        case FIELD_TYPE_U16:
-            STRUCT_PRINT_PRINTF("%u (0x%04X)\n", *(const u16*)field_addr, *(const u16*)field_addr);
-            print_hex_memory((const u8*)field_addr, 2, STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
-            
-        case FIELD_TYPE_U32:
-            STRUCT_PRINT_PRINTF("%u (0x%08X)\n", (unsigned int)*(const u32*)field_addr, (unsigned int)*(const u32*)field_addr);
-            print_hex_memory((const u8*)field_addr, 4, STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
-            
-        case FIELD_TYPE_S8:
-            STRUCT_PRINT_PRINTF("%d (0x%02X)\n", *(const s8*)field_addr, *(const u8*)field_addr);
-            print_hex_memory((const u8*)field_addr, 1, STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
-            
-        case FIELD_TYPE_S16:
-            STRUCT_PRINT_PRINTF("%d (0x%04X)\n", *(const s16*)field_addr, *(const u16*)field_addr);
-            print_hex_memory((const u8*)field_addr, 2, STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
-            
-        case FIELD_TYPE_S32:
-            STRUCT_PRINT_PRINTF("%d (0x%08X)\n", (int)*(const s32*)field_addr, (unsigned int)*(const u32*)field_addr);
-            print_hex_memory((const u8*)field_addr, 4, STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
-            
-        case FIELD_TYPE_FLOAT: {
-            float val = *(const float*)field_addr;
-            STRUCT_PRINT_PRINTF("%.6f\n", val);
-            print_hex_memory((const u8*)field_addr, sizeof(float), STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
+    /* 处理嵌套结构体 */
+    if (field->type == FIELD_TYPE_STRUCT) {
+        if (field->nested_desc != NULL) {
+            STRUCT_PRINT_PRINTF("\n");
+            struct_print_internal("", field_addr, field->nested_desc, indent_level + 1);
+        } else {
+            STRUCT_PRINT_PRINTF("<nested struct, no descriptor>\n");
         }
-            
-        case FIELD_TYPE_DOUBLE: {
-            double val = *(const double*)field_addr;
-            STRUCT_PRINT_PRINTF("%.6f\n", val);
-            print_hex_memory((const u8*)field_addr, sizeof(double), STRUCT_PRINT_HEX_BYTES, indent_level);
-            break;
-        }
-            
-        case FIELD_TYPE_STRUCT:
-            if (field->nested_desc != NULL) {
-                STRUCT_PRINT_PRINTF("\n");
-                struct_print_internal("", field_addr, field->nested_desc, indent_level + 1);
-            } else {
-                STRUCT_PRINT_PRINTF("<nested struct, no descriptor>\n");
-            }
-            break;
-            
-        default:
-            STRUCT_PRINT_PRINTF("<unknown type>\n");
-            break;
+        return;
     }
+    
+    /* 处理单一标量值 */
+    print_single_value(field->type, field_addr, indent_level);
 }
 
 
