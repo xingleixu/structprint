@@ -8,6 +8,7 @@
 *.out
 *.exe
 example
+test_struct_print
 
 # 编辑器
 .vscode/
